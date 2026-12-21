@@ -1,0 +1,116 @@
+openapi: 3.0.3
+info:
+  title: 订单系统
+  version: 1.2.0
+tags:
+  - name: 订单
+  - name: 退款
+paths:
+  /orders/{id}:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    get:
+      tags: [订单]
+      summary: 查询订单
+      description: 按订单号查询订单详情
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+              example:
+                id: A001
+                status: PAID
+        '404':
+          description: 订单不存在
+    delete:
+      tags: [订单]
+      summary: 取消订单
+      responses:
+        '204':
+          description: 已取消
+  /orders:
+    post:
+      tags: [订单]
+      operationId: createOrder
+      description: 创建一个新订单
+      parameters:
+        - name: X-Request-Id
+          in: header
+          required: false
+          schema:
+            type: string
+          description: 幂等键
+      requestBody:
+        description: 订单信息
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewOrder'
+            examples:
+              basic:
+                value:
+                  sku: S1
+                  quantity: 2
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+  /orders/{id}/refund:
+    post:
+      tags: [退款]
+      summary: 申请退款
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 已受理
+      x-error-codes:
+        - code: REFUND_NOT_ALLOWED
+          message: 当前状态不允许退款
+          description: ''
+components:
+  parameters:
+    OrderId:
+      name: id
+      in: path
+      required: true
+      description: 订单号
+      schema:
+        type: string
+  schemas:
+    Order:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItem'
+    OrderItem:
+      type: object
+      properties:
+        sku:
+          type: string
+        quantity:
+          type: integer
+    NewOrder:
+      type: object
+      required: [sku]
+      properties:
+        sku:
+          type: string
+        quantity:
+          type: integer

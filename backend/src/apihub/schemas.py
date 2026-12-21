@@ -15,3 +15,22 @@ class UserOut(BaseModel):
     is_active: bool
 
     model_config = {"from_attributes": True}
+
+
+class Ref(BaseModel):
+    """对系统、分组等对象的简短引用。"""
+
+    id: int
+    name: str
+
+    model_config = {"from_attributes": True}
+
+
+class ActorOut(BaseModel):
+    """操作人。"""
+
+    id: int
+    username: str
+    display_name: str
+
+    model_config = {"from_attributes": True}

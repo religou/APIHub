@@ -120,3 +120,75 @@ class Revision(Base):
     created_at: Mapped[datetime] = mapped_column(mysql.DATETIME(fsp=6), server_default=func.now(6))
 
     actor: Mapped[User | None] = relationship()
+
+
+class DocumentStatus(enum.StrEnum):
+    processing = "processing"
+    completed = "completed"
+    failed = "failed"
+
+
+class SourceDocument(Base):
+    """管理员上传的原始接口资料。"""
+
+    __tablename__ = "source_documents"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    filename: Mapped[str] = mapped_column(String(255))
+    storage_key: Mapped[str] = mapped_column(String(255))
+    size: Mapped[int]
+    # 上传时指定的系统；为空表示由 AI 判断归属
+    system_id: Mapped[int | None] = mapped_column(ForeignKey("systems.id", ondelete="SET NULL"), index=True)
+    uploader_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    status: Mapped[DocumentStatus] = mapped_column(Enum(DocumentStatus, native_enum=False, length=20))
+    error: Mapped[str | None] = mapped_column(Text)
+    # 部分条目无法解析时的说明，不影响其他条目
+    item_errors: Mapped[list[str]] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    processed_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    system: Mapped[System | None] = relationship()
+    uploader: Mapped[User | None] = relationship()
+
+
+class DraftKind(enum.StrEnum):
+    new = "new"
+    update = "update"
+
+
+class DraftStatus(enum.StrEnum):
+    pending = "pending"
+    approved = "approved"
+    rejected = "rejected"
+    superseded = "superseded"
+
+
+class Draft(Base):
+    """AI 整理产出、尚未经人工确认的 API 内容。"""
+
+    __tablename__ = "drafts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source_document_id: Mapped[int] = mapped_column(ForeignKey("source_documents.id", ondelete="CASCADE"), index=True)
+    # 为空表示未归属
+    system_id: Mapped[int | None] = mapped_column(ForeignKey("systems.id", ondelete="SET NULL"), index=True)
+    group_id: Mapped[int | None] = mapped_column(ForeignKey("groups.id", ondelete="SET NULL"))
+    # AI 提议新建的分组名（group_id 为空时生效）
+    proposed_group: Mapped[str | None] = mapped_column(String(100))
+    # 匹配到的已发布 API
+    api_id: Mapped[int | None] = mapped_column(ForeignKey("apis.id", ondelete="SET NULL"))
+    kind: Mapped[DraftKind] = mapped_column(Enum(DraftKind, native_enum=False, length=10))
+    method: Mapped[str] = mapped_column(String(10))
+    path: Mapped[str] = mapped_column(String(500))
+    content: Mapped[dict[str, Any]] = mapped_column(JSON)
+    ai_fields: Mapped[list[str]] = mapped_column(JSON)
+    status: Mapped[DraftStatus] = mapped_column(Enum(DraftStatus, native_enum=False, length=20), index=True)
+    reject_reason: Mapped[str | None] = mapped_column(Text)
+    reviewer_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(mysql.DATETIME(fsp=6), server_default=func.now(6))
+
+    document: Mapped[SourceDocument] = relationship()
+    system: Mapped[System | None] = relationship()
+    group: Mapped[Group | None] = relationship()
+    reviewer: Mapped[User | None] = relationship()

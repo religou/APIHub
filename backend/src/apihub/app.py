@@ -14,6 +14,10 @@ from apihub.catalog.search import router as search_router
 from apihub.catalog.systems import router as systems_router
 from apihub.config import Settings, get_settings
 from apihub.db import make_engine, make_session_factory
+from apihub.documents.drafts import router as drafts_router
+from apihub.documents.processing import fail_interrupted
+from apihub.documents.router import router as documents_router
+from apihub.documents.storage import LocalStorage
 from apihub.migrate import upgrade_to_head
 from apihub.users.router import router as users_router
 
@@ -28,6 +32,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         upgrade_to_head(engine)
         with session_factory() as db:
             ensure_initial_admin(db, settings)
+            fail_interrupted(db)
         yield
         engine.dispose()
 
@@ -35,14 +40,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.engine = engine
     app.state.session_factory = session_factory
+    app.state.storage = LocalStorage(Path(settings.data_dir) / "documents")
 
     api = APIRouter(prefix="/api")
-    api.include_router(auth_router)
-    api.include_router(users_router)
-    api.include_router(systems_router)
-    api.include_router(apis_router)
-    api.include_router(search_router)
-    api.include_router(export_router)
+    for router in (
+        auth_router,
+        users_router,
+        systems_router,
+        apis_router,
+        search_router,
+        export_router,
+        documents_router,
+        drafts_router,
+    ):
+        api.include_router(router)
     app.include_router(api)
 
     @app.api_route("/api/{rest:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False)

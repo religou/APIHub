@@ -1,7 +1,7 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { App as AntApp, ConfigProvider } from 'antd'
 import zhCN from 'antd/locale/zh_CN'
-import { AuthProvider, RequireAuth, RequireRole } from './auth'
+import { AuthProvider, RequireAuth, RequireManager, RequireRole } from './auth'
 import AppLayout from './AppLayout'
 import LoginPage from './pages/LoginPage'
 import CatalogPage, { CatalogWelcome } from './pages/CatalogPage'
@@ -11,6 +11,9 @@ import NewApiPage from './pages/NewApiPage'
 import EditApiPage from './pages/EditApiPage'
 import SearchPage from './pages/SearchPage'
 import UsersPage from './pages/UsersPage'
+import DocumentsPage from './pages/DocumentsPage'
+import DocumentPage from './pages/DocumentPage'
+import ReviewPage from './pages/ReviewPage'
 
 export default function App() {
     return (
@@ -58,6 +61,26 @@ export default function App() {
                                         <RequireRole role="platform_admin">
                                             <UsersPage />
                                         </RequireRole>
+                                    }
+                                />
+                                <Route
+                                    path="/documents"
+                                    element={
+                                        <RequireManager>
+                                            <DocumentsPage />
+                                        </RequireManager>
+                                    }
+                                />
+                                <Route
+                                    path="/documents/:documentId"
+                                    element={<DocumentPage />}
+                                />
+                                <Route
+                                    path="/review"
+                                    element={
+                                        <RequireManager>
+                                            <ReviewPage />
+                                        </RequireManager>
                                     }
                                 />
                                 <Route path="*" element={<CatalogWelcome />} />

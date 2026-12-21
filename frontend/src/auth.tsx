@@ -54,3 +54,10 @@ export function RequireRole({ role, children }: { role: Role; children: ReactNod
   if (user?.role !== role) return <Result status="403" title="没有权限" subTitle="你没有访问这个页面的权限" />
   return <>{children}</>
 }
+
+/** 平台管理员和系统负责人可见，查看者不可见。 */
+export function RequireManager({ children }: { children: ReactNode }) {
+  const { user } = useAuth()
+  if (!user || user.role === 'viewer') return <Result status="403" title="没有权限" subTitle="查看者不能访问这个页面" />
+  return <>{children}</>
+}

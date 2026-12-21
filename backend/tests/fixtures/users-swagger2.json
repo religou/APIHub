@@ -1,0 +1,58 @@
+{
+  "swagger": "2.0",
+  "info": { "title": "用户中心", "version": "1.0" },
+  "basePath": "/v1",
+  "consumes": ["application/json"],
+  "produces": ["application/json"],
+  "tags": [{ "name": "用户" }],
+  "paths": {
+    "/users/{userId}": {
+      "get": {
+        "tags": ["用户"],
+        "summary": "查询用户",
+        "parameters": [
+          { "name": "userId", "in": "path", "required": true, "type": "integer", "description": "用户 ID" },
+          { "name": "fields", "in": "query", "required": false, "type": "string", "description": "返回字段" }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "schema": { "$ref": "#/definitions/User" },
+            "examples": { "application/json": { "id": 1, "name": "张三" } }
+          }
+        }
+      },
+      "put": {
+        "tags": ["用户"],
+        "summary": "修改用户",
+        "parameters": [
+          { "name": "userId", "in": "path", "required": true, "type": "integer" },
+          { "name": "body", "in": "body", "required": true, "description": "用户信息", "schema": { "$ref": "#/definitions/User" } }
+        ],
+        "responses": { "200": { "description": "成功" } }
+      }
+    },
+    "/login": {
+      "post": {
+        "tags": ["认证"],
+        "summary": "登录",
+        "consumes": ["application/x-www-form-urlencoded"],
+        "parameters": [
+          { "name": "username", "in": "formData", "required": true, "type": "string" },
+          { "name": "password", "in": "formData", "required": true, "type": "string" }
+        ],
+        "responses": { "200": { "description": "成功" } }
+      }
+    }
+  },
+  "definitions": {
+    "User": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "name": { "type": "string" },
+        "manager": { "$ref": "#/definitions/User" }
+      }
+    }
+  }
+}
