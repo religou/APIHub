@@ -1,14 +1,17 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
-import { ConfigProvider } from 'antd'
+import { App as AntApp, ConfigProvider } from 'antd'
 import zhCN from 'antd/locale/zh_CN'
 import { AuthProvider, RequireAuth } from './auth'
 import AppLayout from './AppLayout'
 import LoginPage from './pages/LoginPage'
 import HomePage from './pages/HomePage'
+import UsersPage from './pages/UsersPage'
+import { RequireRole } from './auth'
 
 export default function App() {
   return (
     <ConfigProvider locale={zhCN}>
+      <AntApp>
       <BrowserRouter>
         <AuthProvider>
           <Routes>
@@ -21,11 +24,20 @@ export default function App() {
               }
             >
               <Route path="/" element={<HomePage />} />
+              <Route
+                path="/admin/users"
+                element={
+                  <RequireRole role="platform_admin">
+                    <UsersPage />
+                  </RequireRole>
+                }
+              />
               <Route path="*" element={<HomePage />} />
             </Route>
           </Routes>
         </AuthProvider>
       </BrowserRouter>
+      </AntApp>
     </ConfigProvider>
   )
 }

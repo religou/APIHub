@@ -1,4 +1,5 @@
 """当前用户的唯一来源。以后接入 SSO 时只需替换这里。"""
+
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, status

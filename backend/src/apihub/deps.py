@@ -1,4 +1,5 @@
 """请求级依赖：数据库会话、配置。"""
+
 from collections.abc import Iterator
 from typing import Annotated
 
@@ -14,7 +15,8 @@ def get_db(request: Request) -> Iterator[Session]:
 
 
 def get_app_settings(request: Request) -> Settings:
-    return request.app.state.settings
+    settings: Settings = request.app.state.settings
+    return settings
 
 
 DbSession = Annotated[Session, Depends(get_db)]

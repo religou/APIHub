@@ -7,7 +7,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from apihub.db import Base
 
 
-class Role(str, enum.Enum):
+class Role(enum.StrEnum):
     platform_admin = "platform_admin"
     system_owner = "system_owner"
     viewer = "viewer"

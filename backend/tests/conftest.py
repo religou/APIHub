@@ -4,6 +4,7 @@
 指向一个可以随意清空的数据库，例如
 mysql+pymysql://root:***@127.0.0.1:3306/apihub_test
 """
+
 import os
 from collections.abc import Iterator
 from pathlib import Path
@@ -44,9 +45,7 @@ def database_url() -> str:
     server = create_engine(parsed.set(database=""))
     with server.begin() as conn:
         conn.execute(text(f"DROP DATABASE IF EXISTS `{parsed.database}`"))
-        conn.execute(
-            text(f"CREATE DATABASE `{parsed.database}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci")
-        )
+        conn.execute(text(f"CREATE DATABASE `{parsed.database}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"))
     server.dispose()
     return url
 
@@ -95,3 +94,30 @@ def admin(client: TestClient) -> TestClient:
 def login(client: TestClient, username: str, password: str) -> None:
     resp = client.post("/api/auth/login", json={"username": username, "password": password})
     assert resp.status_code == 200, resp.text
+
+
+def create_user(admin_client: TestClient, username: str, role: str, password: str = "password-123") -> dict:
+    resp = admin_client.post(
+        "/api/users",
+        json={"username": username, "display_name": username, "password": password, "role": role},
+    )
+    assert resp.status_code == 201, resp.text
+    return resp.json()
+
+
+@pytest.fixture
+def make_client(settings: Settings) -> Iterator:
+    """创建额外的、彼此独立的客户端，用于模拟不同用户同时登录。"""
+    clients: list[TestClient] = []
+
+    def factory(username: str | None = None, password: str = "password-123") -> TestClient:
+        c = TestClient(create_app(settings))
+        c.__enter__()
+        clients.append(c)
+        if username:
+            login(c, username, password)
+        return c
+
+    yield factory
+    for c in clients:
+        c.__exit__(None, None, None)

@@ -10,9 +10,7 @@ def ensure_initial_admin(db: Session, settings: Settings) -> None:
     """初始平台管理员只在不存在时创建，已存在时不做任何改动。"""
     if not settings.initial_admin_password:
         return
-    exists = db.execute(
-        select(User.id).where(User.username == settings.initial_admin_username)
-    ).first()
+    exists = db.execute(select(User.id).where(User.username == settings.initial_admin_username)).first()
     if exists:
         return
     db.add(

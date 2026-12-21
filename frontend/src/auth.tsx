@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
-import { Spin } from 'antd'
-import { fetchMe, login as apiLogin, logout as apiLogout, type User } from './api/auth'
+import { Result, Spin } from 'antd'
+import { fetchMe, login as apiLogin, logout as apiLogout, type Role, type User } from './api/auth'
 
 interface AuthState {
   user: User | null
@@ -46,5 +46,11 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   const location = useLocation()
   if (loading) return <Spin style={{ display: 'block', marginTop: 120 }} />
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  return <>{children}</>
+}
+
+export function RequireRole({ role, children }: { role: Role; children: ReactNode }) {
+  const { user } = useAuth()
+  if (user?.role !== role) return <Result status="403" title="没有权限" subTitle="你没有访问这个页面的权限" />
   return <>{children}</>
 }

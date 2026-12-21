@@ -11,6 +11,7 @@ from apihub.auth.router import router as auth_router
 from apihub.config import Settings, get_settings
 from apihub.db import make_engine, make_session_factory
 from apihub.migrate import upgrade_to_head
+from apihub.users.router import router as users_router
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -33,6 +34,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     api = APIRouter(prefix="/api")
     api.include_router(auth_router)
+    api.include_router(users_router)
     app.include_router(api)
 
     @app.api_route("/api/{rest:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False)
