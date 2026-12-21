@@ -192,3 +192,18 @@ class Draft(Base):
     system: Mapped[System | None] = relationship()
     group: Mapped[Group | None] = relationship()
     reviewer: Mapped[User | None] = relationship()
+
+
+class LlmConfig(Base):
+    """大模型配置。对话模型（chat）和向量化模型（embedding）各一条。"""
+
+    __tablename__ = "llm_configs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20), unique=True)
+    base_url: Mapped[str] = mapped_column(String(500))
+    model: Mapped[str] = mapped_column(String(200))
+    # 用主密钥加密后的密钥；为空表示不需要密钥
+    api_key_encrypted: Mapped[str | None] = mapped_column(Text)
+    updated_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())

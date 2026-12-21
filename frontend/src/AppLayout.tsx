@@ -20,7 +20,10 @@ export default function AppLayout() {
               ]
             : []),
         ...(user?.role === 'platform_admin'
-            ? [{ key: '/admin/users', label: '用户管理' }]
+            ? [
+                  { key: '/admin/users', label: '用户管理' },
+                  { key: '/admin/llm', label: '模型配置' },
+              ]
             : []),
     ]
     const selected = menuItems

@@ -14,6 +14,7 @@ import UsersPage from './pages/UsersPage'
 import DocumentsPage from './pages/DocumentsPage'
 import DocumentPage from './pages/DocumentPage'
 import ReviewPage from './pages/ReviewPage'
+import LlmSettingsPage from './pages/LlmSettingsPage'
 
 export default function App() {
     return (
@@ -55,6 +56,14 @@ export default function App() {
                                         element={<SearchPage />}
                                     />
                                 </Route>
+                                <Route
+                                    path="/admin/llm"
+                                    element={
+                                        <RequireRole role="platform_admin">
+                                            <LlmSettingsPage />
+                                        </RequireRole>
+                                    }
+                                />
                                 <Route
                                     path="/admin/users"
                                     element={
