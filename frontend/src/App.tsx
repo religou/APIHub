@@ -8,6 +8,7 @@ import CatalogPage, { CatalogWelcome } from './pages/CatalogPage'
 import SystemPage from './pages/SystemPage'
 import ApiPage from './pages/ApiPage'
 import NewApiPage from './pages/NewApiPage'
+import EditApiPage from './pages/EditApiPage'
 import UsersPage from './pages/UsersPage'
 
 export default function App() {
@@ -40,6 +41,10 @@ export default function App() {
                                     <Route
                                         path="/apis/:apiId"
                                         element={<ApiPage />}
+                                    />
+                                    <Route
+                                        path="/apis/:apiId/edit"
+                                        element={<EditApiPage />}
                                     />
                                 </Route>
                                 <Route
