@@ -8,12 +8,13 @@ from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import or_, select
 from sqlalchemy.orm import selectinload
 
-from apihub.auth.current_user import CurrentUser
-from apihub.auth.permissions import can_manage_system
+from apihub.auth.current_user import CurrentUser, PlatformAdmin
+from apihub.auth.permissions import can_manage_system, ensure_not_viewer
 from apihub.catalog import service
 from apihub.catalog.content import CONTENT_FIELDS, ApiContent
+from apihub.catalog.systems import get_system
 from apihub.deps import DbSession
-from apihub.documents.router import ensure_not_viewer
+from apihub.documents.processing import supersede_pending
 from apihub.models import Api, Draft, DraftKind, DraftStatus, Group, Role, SourceDocument, User, system_owners
 from apihub.schemas import ActorOut, Ref
 
@@ -59,6 +60,10 @@ class BatchResult(BaseModel):
     ok: bool
     api_id: int | None
     error: str | None
+
+
+class AssignIn(BaseModel):
+    system_id: int
 
 
 class RejectIn(BaseModel):
@@ -136,8 +141,12 @@ def list_drafts(
     document_id: int | None = None,
     system_id: int | None = None,
     status: DraftStatus | None = None,
+    unassigned: bool = False,
 ) -> list[DraftOut]:
     ensure_not_viewer(user)
+    if unassigned and user.role != Role.platform_admin:
+        # 未归属区只有平台管理员能处理
+        return []
     q = (
         select(Draft)
         .join(SourceDocument, SourceDocument.id == Draft.source_document_id)
@@ -148,6 +157,8 @@ def list_drafts(
         q = q.where(Draft.source_document_id == document_id)
     if system_id is not None:
         q = q.where(Draft.system_id == system_id)
+    if unassigned:
+        q = q.where(Draft.system_id.is_(None), Draft.status == DraftStatus.pending)
     if status is not None:
         q = q.where(Draft.status == status)
     if user.role != Role.platform_admin:
@@ -248,6 +259,26 @@ def batch_approve(body: BatchApproveIn, db: DbSession, user: CurrentUser) -> lis
             results.append(BatchResult(draft_id=draft_id, ok=False, api_id=None, error=str(e.detail)))
     db.commit()
     return results
+
+
+@router.post("/{draft_id}/assign", response_model=DraftOut)
+def assign(draft_id: int, body: AssignIn, db: DbSession, user: PlatformAdmin) -> DraftOut:
+    """给未归属的草稿指定系统。之后草稿进入该系统的审核队列，并按身份规则重新判断新增还是更新。"""
+    draft = _get(db, draft_id, user)
+    if draft.system_id is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "草稿已经有归属系统了")
+    if draft.status != DraftStatus.pending:
+        raise HTTPException(status.HTTP_409_CONFLICT, "草稿已经审核过了")
+    system = get_system(db, body.system_id)
+    supersede_pending(db, system.id, draft.method, draft.path)
+    api = service.find_by_identity(db, system.id, draft.method, draft.path)
+    draft.system_id = system.id
+    draft.group_id = None
+    draft.api_id = api.id if api else None
+    draft.kind = DraftKind.update if api else DraftKind.new
+    db.commit()
+    db.refresh(draft)
+    return draft_out(db, draft, user)
 
 
 @router.post("/{draft_id}/reject", response_model=ReviewResult)

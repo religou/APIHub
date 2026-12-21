@@ -16,6 +16,7 @@ from apihub.catalog.systems import router as systems_router
 from apihub.config import Settings, get_settings
 from apihub.db import make_engine, make_session_factory
 from apihub.documents.drafts import router as drafts_router
+from apihub.documents.hints import router as hints_router
 from apihub.documents.processing import fail_interrupted
 from apihub.documents.router import router as documents_router
 from apihub.documents.storage import LocalStorage
@@ -69,6 +70,7 @@ def create_app(
         export_router,
         documents_router,
         drafts_router,
+        hints_router,
         llm_router,
     ):
         api.include_router(router)

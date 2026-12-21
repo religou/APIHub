@@ -17,11 +17,13 @@ export default function AppLayout() {
             ? [
                   { key: '/documents', label: '源文档' },
                   { key: '/review', label: '审核' },
+                  { key: '/deprecation-hints', label: '废弃提示' },
               ]
             : []),
         ...(user?.role === 'platform_admin'
             ? [
                   { key: '/admin/users', label: '用户管理' },
+                  { key: '/admin/unassigned', label: '未归属' },
                   { key: '/admin/llm', label: '模型配置' },
               ]
             : []),

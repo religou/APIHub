@@ -9,17 +9,18 @@ from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 
 from apihub.auth.current_user import CurrentUser
-from apihub.auth.permissions import can_manage_system, ensure_can_manage_system
+from apihub.auth.permissions import can_manage_system, ensure_can_manage_system, ensure_not_viewer
 from apihub.catalog.systems import get_system
 from apihub.deps import DbSession
 from apihub.documents.processing import process_document
 from apihub.documents.storage import DocumentStorage
 from apihub.models import DocumentStatus, Draft, DraftStatus, Role, SourceDocument, User, system_owners
+from apihub.parsing.text import TEXT_SUFFIXES
 from apihub.schemas import ActorOut, Ref
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
-ALLOWED_SUFFIXES = {".json", ".yaml", ".yml"}
+ALLOWED_SUFFIXES = {".json", ".yaml", ".yml"} | TEXT_SUFFIXES
 MAX_SIZE = 20 * 1024 * 1024
 
 
@@ -30,6 +31,7 @@ class DocumentOut(BaseModel):
     system: Ref | None
     uploader: ActorOut | None
     status: DocumentStatus
+    is_complete: bool
     error: str | None
     item_errors: list[str]
     draft_count: int
@@ -62,6 +64,7 @@ def _out(db: DbSession, doc: SourceDocument, user: User) -> DocumentOut:
         system=Ref.model_validate(doc.system) if doc.system else None,
         uploader=ActorOut.model_validate(doc.uploader) if doc.uploader else None,
         status=doc.status,
+        is_complete=doc.is_complete,
         error=doc.error,
         item_errors=list(doc.item_errors),
         draft_count=sum(counts.values()),
@@ -79,11 +82,6 @@ def get_document(db: DbSession, document_id: int) -> SourceDocument:
     return doc
 
 
-def ensure_not_viewer(user: User) -> None:
-    if user.role == Role.viewer:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "查看者不能上传或审核")
-
-
 def _schedule(request: Request, tasks: BackgroundTasks, doc: SourceDocument) -> None:
     state = request.app.state
     tasks.add_task(process_document, state.session_factory, _storage(request), state.llm, doc.id)
@@ -97,12 +95,18 @@ def upload(
     user: CurrentUser,
     file: Annotated[UploadFile, File()],
     system_id: Annotated[int | None, Form()] = None,
+    is_complete: Annotated[bool, Form()] = False,
 ) -> DocumentOut:
     ensure_not_viewer(user)
-    if system_id is None:
+    system = None
+    if system_id is not None:
+        system = get_system(db, system_id)
+        ensure_can_manage_system(user, system)
+    elif is_complete:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "标明为完整文档时必须指定系统")
+    elif user.role != Role.platform_admin:
+        # 只有平台管理员可以不指定系统，由 AI 判断归属
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "请选择源文档所属的系统")
-    system = get_system(db, system_id)
-    ensure_can_manage_system(user, system)
     filename = PurePath(file.filename or "document").name
     suffix = PurePath(filename).suffix.lower()
     if suffix not in ALLOWED_SUFFIXES:
@@ -114,9 +118,10 @@ def upload(
         filename=filename,
         storage_key=_storage(request).save(data, suffix),
         size=len(data),
-        system_id=system.id,
+        system_id=system.id if system else None,
         uploader_id=user.id,
         status=DocumentStatus.processing,
+        is_complete=is_complete,
         item_errors=[],
     )
     db.add(doc)

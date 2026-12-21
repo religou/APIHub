@@ -15,6 +15,8 @@ import DocumentsPage from './pages/DocumentsPage'
 import DocumentPage from './pages/DocumentPage'
 import ReviewPage from './pages/ReviewPage'
 import LlmSettingsPage from './pages/LlmSettingsPage'
+import UnassignedPage from './pages/UnassignedPage'
+import HintsPage from './pages/HintsPage'
 
 export default function App() {
     return (
@@ -57,6 +59,14 @@ export default function App() {
                                     />
                                 </Route>
                                 <Route
+                                    path="/admin/unassigned"
+                                    element={
+                                        <RequireRole role="platform_admin">
+                                            <UnassignedPage />
+                                        </RequireRole>
+                                    }
+                                />
+                                <Route
                                     path="/admin/llm"
                                     element={
                                         <RequireRole role="platform_admin">
@@ -89,6 +99,14 @@ export default function App() {
                                     element={
                                         <RequireManager>
                                             <ReviewPage />
+                                        </RequireManager>
+                                    }
+                                />
+                                <Route
+                                    path="/deprecation-hints"
+                                    element={
+                                        <RequireManager>
+                                            <HintsPage />
                                         </RequireManager>
                                     }
                                 />

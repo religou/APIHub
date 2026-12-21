@@ -141,6 +141,8 @@ class SourceDocument(Base):
     system_id: Mapped[int | None] = mapped_column(ForeignKey("systems.id", ondelete="SET NULL"), index=True)
     uploader_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     status: Mapped[DocumentStatus] = mapped_column(Enum(DocumentStatus, native_enum=False, length=20))
+    # 上传者声明这是该系统的完整文档；只有完整文档才会生成废弃提示
+    is_complete: Mapped[bool] = mapped_column(default=False)
     error: Mapped[str | None] = mapped_column(Text)
     # 部分条目无法解析时的说明，不影响其他条目
     item_errors: Mapped[list[str]] = mapped_column(JSON)
@@ -207,3 +209,26 @@ class LlmConfig(Base):
     api_key_encrypted: Mapped[str | None] = mapped_column(Text)
     updated_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+
+
+class HintStatus(enum.StrEnum):
+    pending = "pending"
+    accepted = "accepted"
+    dismissed = "dismissed"
+
+
+class DeprecationHint(Base):
+    """完整文档里不再包含某个已发布 API 时给出的提示，由人决定是否设为已废弃。"""
+
+    __tablename__ = "deprecation_hints"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    api_id: Mapped[int] = mapped_column(ForeignKey("apis.id", ondelete="CASCADE"), index=True)
+    source_document_id: Mapped[int] = mapped_column(ForeignKey("source_documents.id", ondelete="CASCADE"))
+    status: Mapped[HintStatus] = mapped_column(Enum(HintStatus, native_enum=False, length=20), index=True)
+    handled_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    handled_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    api: Mapped[Api] = relationship()
+    handled_by: Mapped[User | None] = relationship()

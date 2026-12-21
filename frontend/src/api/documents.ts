@@ -77,10 +77,12 @@ export const documentFileUrl = (id: number) => `/api/documents/${id}/file`
 export function uploadDocument(
     file: File,
     systemId: number | null,
+    isComplete = false,
 ): Promise<SourceDocument> {
     const form = new FormData()
     form.append('file', file)
     if (systemId !== null) form.append('system_id', String(systemId))
+    form.append('is_complete', String(isComplete))
     return api<SourceDocument>('/documents', { method: 'POST', body: form })
 }
 
@@ -131,3 +133,31 @@ export const rejectDraft = (id: number, reason: string) =>
         method: 'POST',
         body: JSON.stringify({ reason }),
     })
+
+export const listUnassignedDrafts = () =>
+    api<Draft[]>('/drafts?unassigned=true')
+
+export const assignDraft = (id: number, systemId: number) =>
+    api<Draft>(`/drafts/${id}/assign`, {
+        method: 'POST',
+        body: JSON.stringify({ system_id: systemId }),
+    })
+
+export type HintStatus = 'pending' | 'accepted' | 'dismissed'
+
+export interface DeprecationHint {
+  id: number
+  api: { id: number; method: string; path: string; name: string; deprecated: boolean }
+  system: Ref
+  document_id: number
+  status: HintStatus
+  handled_by: Actor | null
+  handled_at: string | null
+  created_at: string
+  can_handle: boolean
+}
+
+export const listHints = (status?: HintStatus) =>
+  api<DeprecationHint[]>(`/deprecation-hints${status ? `?status=${status}` : ''}`)
+export const acceptHint = (id: number) => api<DeprecationHint>(`/deprecation-hints/${id}/accept`, { method: 'POST' })
+export const dismissHint = (id: number) => api<DeprecationHint>(`/deprecation-hints/${id}/dismiss`, { method: 'POST' })
