@@ -121,3 +121,15 @@ def make_client(settings: Settings) -> Iterator:
     yield factory
     for c in clients:
         c.__exit__(None, None, None)
+
+
+def create_system(admin_client: TestClient, name: str, owner_ids: list[int] | None = None) -> dict:
+    resp = admin_client.post("/api/systems", json={"name": name, "description": "", "owner_ids": owner_ids or []})
+    assert resp.status_code == 201, resp.text
+    return resp.json()
+
+
+def create_group(c: TestClient, system_id: int, name: str) -> dict:
+    resp = c.post(f"/api/systems/{system_id}/groups", json={"name": name})
+    assert resp.status_code == 201, resp.text
+    return resp.json()

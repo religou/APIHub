@@ -1,0 +1,55 @@
+import { useState } from 'react'
+import { App, Button, Card, Empty, Layout, Space } from 'antd'
+import { Outlet } from 'react-router-dom'
+import { createSystem } from '../api/catalog'
+import { useAuth } from '../auth'
+import { CatalogProvider, useCatalog } from '../catalog/CatalogContext'
+import CatalogTree from '../catalog/CatalogTree'
+import SystemFormModal from '../catalog/SystemFormModal'
+
+function CatalogShell() {
+  const { user } = useAuth()
+  const { reload } = useCatalog()
+  const { message } = App.useApp()
+  const [creating, setCreating] = useState(false)
+  return (
+    <Layout style={{ background: 'transparent', gap: 16 }} hasSider>
+      <Layout.Sider width={280} theme="light" style={{ padding: 12, borderRadius: 8 }}>
+        <Space direction="vertical" style={{ width: '100%' }}>
+          {user?.role === 'platform_admin' && (
+            <Button block onClick={() => setCreating(true)}>新建系统</Button>
+          )}
+          <CatalogTree />
+        </Space>
+      </Layout.Sider>
+      <Layout.Content>
+        <Outlet />
+      </Layout.Content>
+      <SystemFormModal
+        open={creating}
+        onClose={() => setCreating(false)}
+        onSubmit={async (values) => {
+          await createSystem(values)
+          message.success('系统已创建')
+          await reload()
+        }}
+      />
+    </Layout>
+  )
+}
+
+export default function CatalogPage() {
+  return (
+    <CatalogProvider>
+      <CatalogShell />
+    </CatalogProvider>
+  )
+}
+
+export function CatalogWelcome() {
+  return (
+    <Card>
+      <Empty description="从左侧选择一个系统" />
+    </Card>
+  )
+}

@@ -4,7 +4,8 @@ import zhCN from 'antd/locale/zh_CN'
 import { AuthProvider, RequireAuth } from './auth'
 import AppLayout from './AppLayout'
 import LoginPage from './pages/LoginPage'
-import HomePage from './pages/HomePage'
+import CatalogPage, { CatalogWelcome } from './pages/CatalogPage'
+import SystemPage from './pages/SystemPage'
 import UsersPage from './pages/UsersPage'
 import { RequireRole } from './auth'
 
@@ -23,7 +24,10 @@ export default function App() {
                 </RequireAuth>
               }
             >
-              <Route path="/" element={<HomePage />} />
+              <Route element={<CatalogPage />}>
+                <Route path="/" element={<CatalogWelcome />} />
+                <Route path="/systems/:systemId" element={<SystemPage />} />
+              </Route>
               <Route
                 path="/admin/users"
                 element={
@@ -32,7 +36,7 @@ export default function App() {
                   </RequireRole>
                 }
               />
-              <Route path="*" element={<HomePage />} />
+              <Route path="*" element={<CatalogWelcome />} />
             </Route>
           </Routes>
         </AuthProvider>
