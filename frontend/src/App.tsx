@@ -9,6 +9,7 @@ import SystemPage from './pages/SystemPage'
 import ApiPage from './pages/ApiPage'
 import NewApiPage from './pages/NewApiPage'
 import EditApiPage from './pages/EditApiPage'
+import SearchPage from './pages/SearchPage'
 import UsersPage from './pages/UsersPage'
 
 export default function App() {
@@ -45,6 +46,10 @@ export default function App() {
                                     <Route
                                         path="/apis/:apiId/edit"
                                         element={<EditApiPage />}
+                                    />
+                                    <Route
+                                        path="/search"
+                                        element={<SearchPage />}
                                     />
                                 </Route>
                                 <Route
