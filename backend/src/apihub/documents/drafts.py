@@ -195,10 +195,25 @@ def publish(
         if group is not None and move_existing:
             service.move_api(db, target, group, user)
         return target
-    group = group or draft.group
+    group = group or draft.group or _proposed_group(db, draft)
     if group is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "请为新 API 选择分组")
     return service.create_api(db, system, group, content, user, ai_fields=sorted(ai_fields), source_document_id=source)
+
+
+def _proposed_group(db: DbSession, draft: Draft) -> Group | None:
+    """草稿上 AI 提议的新分组：审核通过时创建；同名分组已存在时直接使用。"""
+    if not draft.proposed_group or draft.system_id is None:
+        return None
+    existing = db.execute(
+        select(Group).where(Group.system_id == draft.system_id, Group.name == draft.proposed_group)
+    ).scalar_one_or_none()
+    if existing is not None:
+        return existing
+    group = Group(system_id=draft.system_id, name=draft.proposed_group)
+    db.add(group)
+    db.flush()
+    return group
 
 
 def _mark_approved(draft: Draft, api: Api, user: User) -> None:

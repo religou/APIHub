@@ -83,8 +83,14 @@ def settings(database_url: str, engine: Engine, tmp_path: Path) -> Settings:
 
 
 @pytest.fixture
-def client(settings: Settings) -> Iterator[TestClient]:
-    with TestClient(create_app(settings)) as c:
+def llm() -> object | None:
+    """大模型接入层。默认不替换（未配置任何模型）；AI 相关的测试模块覆盖这个 fixture 注入 FakeLlm。"""
+    return None
+
+
+@pytest.fixture
+def client(settings: Settings, llm) -> Iterator[TestClient]:
+    with TestClient(create_app(settings, llm=llm)) as c:
         yield c
 
 
@@ -110,12 +116,12 @@ def create_user(admin_client: TestClient, username: str, role: str, password: st
 
 
 @pytest.fixture
-def make_client(settings: Settings) -> Iterator:
+def make_client(settings: Settings, llm) -> Iterator:
     """创建额外的、彼此独立的客户端，用于模拟不同用户同时登录。"""
     clients: list[TestClient] = []
 
     def factory(username: str | None = None, password: str = "password-123") -> TestClient:
-        c = TestClient(create_app(settings))
+        c = TestClient(create_app(settings, llm=llm))
         c.__enter__()
         clients.append(c)
         if username:

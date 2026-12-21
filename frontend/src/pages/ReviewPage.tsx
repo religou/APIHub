@@ -234,11 +234,18 @@ export default function ReviewPage() {
                                             <KindTag kind={d.kind} />
                                             <span>{d.system?.name}</span>
                                             <span>{d.name}</span>
-                                            {!d.group && d.kind === 'new' && (
-                                                <Tag color="warning">
-                                                    未选分组
+                                            {!d.group && d.proposed_group && (
+                                                <Tag color="purple">
+                                                    新分组：{d.proposed_group}
                                                 </Tag>
                                             )}
+                                            {!d.group &&
+                                                !d.proposed_group &&
+                                                d.kind === 'new' && (
+                                                    <Tag color="warning">
+                                                        未选分组
+                                                    </Tag>
+                                                )}
                                         </Space>
                                     }
                                 />
@@ -247,7 +254,8 @@ export default function ReviewPage() {
                     />
                 </Card>
                 <Typography.Paragraph type="secondary" style={{ marginTop: 8 }}>
-                    批量通过时，草稿按原样发布；没有分组的新增类草稿不会通过，需要单独选择分组。
+                    批量通过时，草稿按原样发布，AI
+                    提议的新分组会一并创建；既没有分组也没有提议分组的新增类草稿不会通过。
                 </Typography.Paragraph>
             </Col>
             <Col span={16}>
@@ -348,12 +356,14 @@ export default function ReviewPage() {
                                 <Select
                                     style={{ width: 200 }}
                                     placeholder={
-                                        draft.kind === 'new'
-                                            ? '选择分组（必填）'
-                                            : '保持原分组'
+                                        draft.proposed_group
+                                            ? `新建分组：${draft.proposed_group}`
+                                            : draft.kind === 'new'
+                                              ? '选择分组（必填）'
+                                              : '保持原分组'
                                     }
+                                    allowClear
                                     value={groupId}
-                                    allowClear={draft.kind === 'update'}
                                     onChange={setGroupId}
                                     options={groups.map((g) => ({
                                         value: g.id,
@@ -365,7 +375,8 @@ export default function ReviewPage() {
                                     loading={busy}
                                     disabled={
                                         draft.kind === 'new' &&
-                                        groupId === undefined
+                                        groupId === undefined &&
+                                        !draft.proposed_group
                                     }
                                     onClick={approveCurrent}>
                                     {tab === 'edit'

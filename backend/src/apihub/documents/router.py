@@ -85,7 +85,8 @@ def ensure_not_viewer(user: User) -> None:
 
 
 def _schedule(request: Request, tasks: BackgroundTasks, doc: SourceDocument) -> None:
-    tasks.add_task(process_document, request.app.state.session_factory, _storage(request), doc.id)
+    state = request.app.state
+    tasks.add_task(process_document, state.session_factory, _storage(request), state.llm, doc.id)
 
 
 @router.post("", response_model=DocumentOut, status_code=status.HTTP_202_ACCEPTED)
