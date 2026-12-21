@@ -34,7 +34,11 @@ export default function SystemPage() {
       <Card
         title={<Typography.Title level={4} style={{ margin: 0 }}>{system.name}</Typography.Title>}
         extra={
-          isAdmin && (
+          <Space>
+            {system.can_manage && (
+              <Button type="primary" onClick={() => navigate(`/systems/${system.id}/apis/new`)}>新建 API</Button>
+            )}
+            {isAdmin && (
             <Space>
               <Button onClick={() => setEditing(true)}>编辑</Button>
               <Popconfirm
@@ -44,7 +48,8 @@ export default function SystemPage() {
                 <Button danger>删除</Button>
               </Popconfirm>
             </Space>
-          )
+            )}
+          </Space>
         }
       >
         <Descriptions column={1}>
@@ -93,7 +98,7 @@ export default function SystemPage() {
                     : []
                 }
               >
-                {g.name}
+                {g.name}（{g.apis.length} 个 API）
               </List.Item>
             )}
           />

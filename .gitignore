@@ -9,3 +9,8 @@ dist/
 backend/data/
 *.egg-info/
 .worktrees/
+test.log
+lint.log
+mypy.log
+build.log
+*.stackdump

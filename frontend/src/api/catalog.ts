@@ -6,10 +6,19 @@ export interface Owner {
   display_name: string
 }
 
+export interface ApiSummary {
+  id: number
+  method: string
+  path: string
+  name: string
+  deprecated: boolean
+}
+
 export interface Group {
   id: number
   system_id: number
   name: string
+  apis: ApiSummary[]
 }
 
 export interface System {

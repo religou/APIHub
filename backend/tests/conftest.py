@@ -133,3 +133,42 @@ def create_group(c: TestClient, system_id: int, name: str) -> dict:
     resp = c.post(f"/api/systems/{system_id}/groups", json={"name": name})
     assert resp.status_code == 201, resp.text
     return resp.json()
+
+
+def api_body(group_id: int, method: str = "GET", path: str = "/orders/{id}", **overrides: object) -> dict:
+    body: dict = {
+        "group_id": group_id,
+        "method": method,
+        "path": path,
+        "name": "查询订单",
+        "description": "按订单号查询订单详情",
+        "parameters": [{"name": "id", "location": "path", "required": True, "type": "string", "description": "订单号"}],
+        "request_body": None,
+        "responses": [
+            {
+                "status": "200",
+                "description": "成功",
+                "content_type": "application/json",
+                "schema": {"type": "object", "properties": {"id": {"type": "string"}}},
+                "example": {"id": "A001"},
+            }
+        ],
+        "error_codes": [{"code": "ORDER_NOT_FOUND", "message": "订单不存在", "description": ""}],
+    }
+    body.update(overrides)
+    return body
+
+
+def create_api(c: TestClient, system_id: int, group_id: int, **overrides: object) -> dict:
+    resp = c.post(f"/api/systems/{system_id}/apis", json=api_body(group_id, **overrides))
+    assert resp.status_code == 201, resp.text
+    return resp.json()
+
+
+@pytest.fixture
+def owned(admin: TestClient, make_client) -> dict:
+    """一个由 owner 负责的"订单系统"，带一个"订单"分组。"""
+    owner = create_user(admin, "owner", "system_owner")
+    system = create_system(admin, "订单系统", [owner["id"]])
+    group = create_group(admin, system["id"], "订单")
+    return {"system": system, "group": group, "client": make_client("owner")}

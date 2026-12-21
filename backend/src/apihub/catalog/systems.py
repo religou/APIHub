@@ -7,7 +7,7 @@ from apihub.auth.current_user import CurrentUser, PlatformAdmin
 from apihub.auth.permissions import can_manage_system, ensure_can_manage_system
 from apihub.catalog import usage
 from apihub.deps import DbSession
-from apihub.models import Group, Role, System, User
+from apihub.models import Api, Group, Role, System, User
 
 router = APIRouter(tags=["systems"])
 
@@ -22,10 +22,21 @@ class OwnerOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class ApiSummary(BaseModel):
+    id: int
+    method: str
+    path: str
+    name: str
+    deprecated: bool
+
+    model_config = {"from_attributes": True}
+
+
 class GroupOut(BaseModel):
     id: int
     system_id: int
     name: str
+    apis: list[ApiSummary] = []
 
     model_config = {"from_attributes": True}
 
@@ -55,13 +66,22 @@ class GroupIn(BaseModel):
     name: str = Name
 
 
-def _out(system: System, user: User) -> SystemOut:
+def _out(system: System, user: User, apis_by_group: dict[int, list[Api]] | None = None) -> SystemOut:
+    apis_by_group = apis_by_group or {}
     return SystemOut(
         id=system.id,
         name=system.name,
         description=system.description,
         owners=[OwnerOut.model_validate(o) for o in system.owners],
-        groups=[GroupOut.model_validate(g) for g in system.groups],
+        groups=[
+            GroupOut(
+                id=g.id,
+                system_id=g.system_id,
+                name=g.name,
+                apis=[ApiSummary.model_validate(a) for a in apis_by_group.get(g.id, [])],
+            )
+            for g in system.groups
+        ],
         can_manage=can_manage_system(user, system),
     )
 
@@ -100,7 +120,11 @@ def list_systems(db: DbSession, user: CurrentUser) -> list[SystemOut]:
     systems = db.execute(
         select(System).options(selectinload(System.owners), selectinload(System.groups)).order_by(System.id)
     ).scalars()
-    return [_out(s, user) for s in systems]
+    apis_by_group: dict[int, list[Api]] = {}
+    # 已废弃的 API 排在分组的最后
+    for api in db.execute(select(Api).order_by(Api.deprecated, Api.path, Api.method)).scalars():
+        apis_by_group.setdefault(api.group_id, []).append(api)
+    return [_out(s, user, apis_by_group) for s in systems]
 
 
 @router.post("/systems", response_model=SystemOut, status_code=status.HTTP_201_CREATED)
