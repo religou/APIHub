@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from qdrant_client import QdrantClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine, make_url
 
@@ -89,8 +90,16 @@ def llm() -> object | None:
 
 
 @pytest.fixture
-def client(settings: Settings, llm) -> Iterator[TestClient]:
-    with TestClient(create_app(settings, llm=llm)) as c:
+def vector_client() -> Iterator[QdrantClient]:
+    """内存模式的向量库，同一个测试里的所有客户端共享。"""
+    qc = QdrantClient(":memory:")
+    yield qc
+    qc.close()
+
+
+@pytest.fixture
+def client(settings: Settings, llm, vector_client: QdrantClient) -> Iterator[TestClient]:
+    with TestClient(create_app(settings, llm=llm, vector_client=vector_client)) as c:
         yield c
 
 
@@ -116,12 +125,12 @@ def create_user(admin_client: TestClient, username: str, role: str, password: st
 
 
 @pytest.fixture
-def make_client(settings: Settings, llm) -> Iterator:
+def make_client(settings: Settings, llm, vector_client: QdrantClient) -> Iterator:
     """创建额外的、彼此独立的客户端，用于模拟不同用户同时登录。"""
     clients: list[TestClient] = []
 
     def factory(username: str | None = None, password: str = "password-123") -> TestClient:
-        c = TestClient(create_app(settings, llm=llm))
+        c = TestClient(create_app(settings, llm=llm, vector_client=vector_client))
         c.__enter__()
         clients.append(c)
         if username:

@@ -13,6 +13,7 @@ export default function AppLayout() {
 
     const menuItems = [
         { key: '/', label: 'API 目录' },
+        { key: '/qa', label: 'AI 问答' },
         ...(user && user.role !== 'viewer'
             ? [
                   { key: '/documents', label: '源文档' },

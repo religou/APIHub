@@ -10,6 +10,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from apihub.catalog.changes import mark_changed
 from apihub.catalog.content import ApiContent
 from apihub.models import Api, Group, Revision, RevisionKind, System, User
 
@@ -64,6 +65,7 @@ def _record(db: Session, api: Api, kind: RevisionKind, actor: User | None, sourc
             snapshot=api_snapshot(api),
         )
     )
+    mark_changed(db, api.id)
 
 
 def create_api(

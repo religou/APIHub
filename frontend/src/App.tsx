@@ -17,6 +17,7 @@ import ReviewPage from './pages/ReviewPage'
 import LlmSettingsPage from './pages/LlmSettingsPage'
 import UnassignedPage from './pages/UnassignedPage'
 import HintsPage from './pages/HintsPage'
+import QaPage from './pages/QaPage'
 
 export default function App() {
     return (
@@ -57,6 +58,7 @@ export default function App() {
                                         path="/search"
                                         element={<SearchPage />}
                                     />
+                                    <Route path="/qa" element={<QaPage />} />
                                 </Route>
                                 <Route
                                     path="/admin/unassigned"

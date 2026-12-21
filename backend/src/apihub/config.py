@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     static_dir: Path | None = None
     session_ttl_hours: int = 24 * 7
     cookie_secure: bool = False
+    # AI 问答检索时的最低相似度，低于它的 API 不作为候选
+    qa_min_score: float = 0.3
 
 
 @lru_cache

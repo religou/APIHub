@@ -6,6 +6,7 @@ import httpx
 from fastapi import APIRouter, FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from qdrant_client import QdrantClient
 
 from apihub.auth.bootstrap import ensure_initial_admin
 from apihub.auth.router import router as auth_router
@@ -24,6 +25,8 @@ from apihub.llm.client import ConfiguredLlm, Llm
 from apihub.llm.crypto import SecretBox
 from apihub.llm.router import router as llm_router
 from apihub.migrate import upgrade_to_head
+from apihub.qa.index import ApiIndexer, VectorIndex
+from apihub.qa.router import router as qa_router
 from apihub.users.router import router as users_router
 
 
@@ -32,10 +35,12 @@ def create_app(
     *,
     llm: Llm | None = None,
     llm_transport: httpx.BaseTransport | None = None,
+    vector_client: QdrantClient | None = None,
 ) -> FastAPI:
     """创建应用。
 
-    llm：替换大模型接入层（测试用假实现）；llm_transport：替换访问大模型服务的 HTTP 传输层。
+    llm：替换大模型接入层（测试用假实现）；llm_transport：替换访问大模型服务的 HTTP 传输层；
+    vector_client：替换向量库客户端（测试用内存模式，多个应用实例共享）。
     """
     settings = settings or get_settings()
     engine = make_engine(settings.database_url)
@@ -49,6 +54,8 @@ def create_app(
             ensure_initial_admin(db, settings)
             fail_interrupted(db)
         yield
+        if vector_client is None:
+            vector_index.close()
         engine.dispose()
 
     app = FastAPI(title="APIHub", lifespan=lifespan)
@@ -59,6 +66,12 @@ def create_app(
     app.state.secret_box = secret_box
     app.state.llm_transport = llm_transport
     app.state.llm = llm or ConfiguredLlm(session_factory, secret_box, llm_transport)
+    qdrant_path = Path(settings.data_dir) / "qdrant"
+    vector_index = VectorIndex(lambda: vector_client or QdrantClient(path=str(qdrant_path)))
+    indexer = ApiIndexer(session_factory, app.state.llm, vector_index)
+    indexer.install()
+    app.state.vector_index = vector_index
+    app.state.indexer = indexer
 
     api = APIRouter(prefix="/api")
     for router in (
@@ -71,6 +84,7 @@ def create_app(
         documents_router,
         drafts_router,
         hints_router,
+        qa_router,
         llm_router,
     ):
         api.include_router(router)
