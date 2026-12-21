@@ -4,14 +4,14 @@ from datetime import datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, status
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import or_, select
 from sqlalchemy.orm import selectinload
 
 from apihub.auth.current_user import CurrentUser
 from apihub.auth.permissions import can_manage_system
 from apihub.catalog import service
-from apihub.catalog.content import ApiContent
+from apihub.catalog.content import CONTENT_FIELDS, ApiContent
 from apihub.deps import DbSession
 from apihub.documents.router import ensure_not_viewer
 from apihub.models import Api, Draft, DraftKind, DraftStatus, Group, Role, SourceDocument, User, system_owners
@@ -45,6 +45,20 @@ class DraftOut(BaseModel):
 
 class ApproveIn(BaseModel):
     group_id: int | None = None
+    # 审核人修改后的内容，不传表示按草稿原样发布
+    content: ApiContent | None = None
+
+
+class BatchApproveIn(BaseModel):
+    draft_ids: list[int] = Field(min_length=1, max_length=200)
+    group_id: int | None = None
+
+
+class BatchResult(BaseModel):
+    draft_id: int
+    ok: bool
+    api_id: int | None
+    error: str | None
 
 
 class RejectIn(BaseModel):
@@ -147,43 +161,78 @@ def read_draft(draft_id: int, db: DbSession, user: CurrentUser) -> DraftOut:
     return draft_out(db, _get(db, draft_id, user), user)
 
 
-def publish(db: DbSession, draft: Draft, user: User, group_id: int | None) -> Api:
-    """把草稿内容发布为 API：已有同一身份的 API 就更新它，否则新建。"""
+def publish(
+    db: DbSession,
+    draft: Draft,
+    user: User,
+    group_id: int | None,
+    edited: ApiContent | None = None,
+    *,
+    move_existing: bool = True,
+) -> Api:
+    """把草稿内容发布为 API：已有同一身份的 API 就更新它，否则新建。
+
+    edited 是审核人修改后的内容；被修改的字段去掉 AI 生成标记。
+    """
     system = draft.system
     if system is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "草稿还没有归属系统")
-    content = ApiContent.model_validate(draft.content)
+    original = ApiContent.model_validate(draft.content)
+    content = edited or original
+    ai_fields = set(draft.ai_fields)
+    if edited is not None:
+        before, after = original.snapshot(), edited.snapshot()
+        ai_fields -= {f for f in CONTENT_FIELDS if before.get(f) != after.get(f)}
     group = None
     if group_id is not None:
         group = service.ensure_group_in_system(db.get(Group, group_id), system)
     target = db.get(Api, draft.api_id) if draft.api_id is not None else None
     if target is None or target.system_id != system.id:
         target = service.find_by_identity(db, system.id, content.method, content.path)
+    source = draft.source_document_id
     if target is not None:
-        service.update_api(
-            db, target, content, user, ai_fields=list(draft.ai_fields), source_document_id=draft.source_document_id
-        )
-        if group is not None:
+        service.update_api(db, target, content, user, ai_fields=sorted(ai_fields), source_document_id=source)
+        if group is not None and move_existing:
             service.move_api(db, target, group, user)
         return target
     group = group or draft.group
     if group is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "请为新 API 选择分组")
-    return service.create_api(
-        db, system, group, content, user, ai_fields=list(draft.ai_fields), source_document_id=draft.source_document_id
-    )
+    return service.create_api(db, system, group, content, user, ai_fields=sorted(ai_fields), source_document_id=source)
+
+
+def _mark_approved(draft: Draft, api: Api, user: User) -> None:
+    draft.status = DraftStatus.approved
+    draft.api_id = api.id
+    draft.reviewer_id = user.id
+    draft.reviewed_at = datetime.now()
 
 
 @router.post("/{draft_id}/approve", response_model=ReviewResult)
 def approve(draft_id: int, body: ApproveIn, db: DbSession, user: CurrentUser) -> ReviewResult:
     draft = _reviewable(db, draft_id, user)
-    api = publish(db, draft, user, body.group_id)
-    draft.status = DraftStatus.approved
-    draft.api_id = api.id
-    draft.reviewer_id = user.id
-    draft.reviewed_at = datetime.now()
+    api = publish(db, draft, user, body.group_id, body.content)
+    _mark_approved(draft, api, user)
     db.commit()
     return ReviewResult(draft_id=draft.id, status=draft.status, api_id=api.id)
+
+
+@router.post("/batch-approve", response_model=list[BatchResult])
+def batch_approve(body: BatchApproveIn, db: DbSession, user: CurrentUser) -> list[BatchResult]:
+    """逐个通过草稿。单个失败不影响其他草稿；group_id 只用于还没有分组的新增类草稿。"""
+    ensure_not_viewer(user)
+    results: list[BatchResult] = []
+    for draft_id in dict.fromkeys(body.draft_ids):
+        try:
+            with db.begin_nested():
+                draft = _reviewable(db, draft_id, user)
+                api = publish(db, draft, user, body.group_id, move_existing=False)
+                _mark_approved(draft, api, user)
+            results.append(BatchResult(draft_id=draft_id, ok=True, api_id=api.id, error=None))
+        except HTTPException as e:
+            results.append(BatchResult(draft_id=draft_id, ok=False, api_id=None, error=str(e.detail)))
+    db.commit()
+    return results
 
 
 @router.post("/{draft_id}/reject", response_model=ReviewResult)

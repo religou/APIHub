@@ -44,6 +44,17 @@ def create_drafts(db: Session, doc: SourceDocument, result: ParseResult) -> int:
         if (c.method, c.path) in seen:
             continue
         seen.add((c.method, c.path))
+        # 同一个 API 出现新草稿时，更早的待审草稿被取代
+        db.execute(
+            update(Draft)
+            .where(
+                Draft.system_id == system.id,
+                Draft.method == c.method,
+                Draft.path == c.path,
+                Draft.status == DraftStatus.pending,
+            )
+            .values(status=DraftStatus.superseded)
+        )
         api = find_by_identity(db, system.id, c.method, c.path)
         group = groups.get(parsed.group_hint) if parsed.group_hint else None
         db.add(
