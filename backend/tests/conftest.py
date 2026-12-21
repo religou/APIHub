@@ -37,17 +37,21 @@ _load_env_file(Path(__file__).parent.parent / ".env.test")
 
 
 @pytest.fixture(scope="session")
-def database_url() -> str:
+def database_url() -> Iterator[str]:
+    """每次测试运行使用独立的数据库（库名带进程号），并发运行互不干扰，结束后删除。"""
     url = os.environ.get("APIHUB_TEST_DATABASE_URL")
     if not url:
         pytest.exit("需要设置 APIHUB_TEST_DATABASE_URL 才能运行测试", returncode=2)
     parsed = make_url(url)
+    db_name = f"{parsed.database}_{os.getpid()}"
     server = create_engine(parsed.set(database=""))
     with server.begin() as conn:
-        conn.execute(text(f"DROP DATABASE IF EXISTS `{parsed.database}`"))
-        conn.execute(text(f"CREATE DATABASE `{parsed.database}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"))
+        conn.execute(text(f"DROP DATABASE IF EXISTS `{db_name}`"))
+        conn.execute(text(f"CREATE DATABASE `{db_name}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"))
+    yield parsed.set(database=db_name).render_as_string(hide_password=False)
+    with server.begin() as conn:
+        conn.execute(text(f"DROP DATABASE IF EXISTS `{db_name}`"))
     server.dispose()
-    return url
 
 
 @pytest.fixture(scope="session")

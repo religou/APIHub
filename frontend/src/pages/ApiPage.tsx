@@ -30,6 +30,7 @@ import {
 import { ApiError } from '../api/client'
 import ApiView, { AiMark, MethodTag } from '../catalog/ApiView'
 import { useCatalog } from '../catalog/CatalogContext'
+import ExportButton from '../catalog/ExportButton'
 
 export const revisionLabels: Record<Revision['kind'], string> = {
     created: '新建',
@@ -211,52 +212,60 @@ export default function ApiPage() {
             />
             <Card
                 extra={
-                    api.can_manage && (
-                        <Space>
-                            <Select
-                                style={{ width: 160 }}
-                                value={api.group.id}
-                                options={groups.map((g) => ({
-                                    value: g.id,
-                                    label: `分组：${g.name}`,
-                                }))}
-                                onChange={(groupId) =>
-                                    run(
-                                        () => moveApi(api.id, groupId),
-                                        '已移动到新分组',
-                                    )
-                                }
-                            />
-                            <Button
-                                onClick={() =>
-                                    navigate(`/apis/${api.id}/edit`)
-                                }>
-                                编辑
-                            </Button>
-                            {api.deprecated ? (
+                    <Space>
+                        <ExportButton scope="api" id={api.id} />
+                        {api.can_manage && (
+                            <Space>
+                                <Select
+                                    style={{ width: 160 }}
+                                    value={api.group.id}
+                                    options={groups.map((g) => ({
+                                        value: g.id,
+                                        label: `分组：${g.name}`,
+                                    }))}
+                                    onChange={(groupId) =>
+                                        run(
+                                            () => moveApi(api.id, groupId),
+                                            '已移动到新分组',
+                                        )
+                                    }
+                                />
                                 <Button
                                     onClick={() =>
-                                        run(
-                                            () => setDeprecated(api.id, false),
-                                            '已取消废弃',
-                                        )
+                                        navigate(`/apis/${api.id}/edit`)
                                     }>
-                                    取消废弃
+                                    编辑
                                 </Button>
-                            ) : (
-                                <Popconfirm
-                                    title="确定把这个 API 设为已废弃吗？"
-                                    onConfirm={() =>
-                                        run(
-                                            () => setDeprecated(api.id, true),
-                                            '已设为废弃',
-                                        )
-                                    }>
-                                    <Button danger>设为已废弃</Button>
-                                </Popconfirm>
-                            )}
-                        </Space>
-                    )
+                                {api.deprecated ? (
+                                    <Button
+                                        onClick={() =>
+                                            run(
+                                                () =>
+                                                    setDeprecated(
+                                                        api.id,
+                                                        false,
+                                                    ),
+                                                '已取消废弃',
+                                            )
+                                        }>
+                                        取消废弃
+                                    </Button>
+                                ) : (
+                                    <Popconfirm
+                                        title="确定把这个 API 设为已废弃吗？"
+                                        onConfirm={() =>
+                                            run(
+                                                () =>
+                                                    setDeprecated(api.id, true),
+                                                '已设为废弃',
+                                            )
+                                        }>
+                                        <Button danger>设为已废弃</Button>
+                                    </Popconfirm>
+                                )}
+                            </Space>
+                        )}
+                    </Space>
                 }>
                 <Space direction="vertical" size={4}>
                     <Typography.Title level={4} style={{ margin: 0 }}>

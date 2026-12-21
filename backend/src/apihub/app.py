@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from apihub.auth.bootstrap import ensure_initial_admin
 from apihub.auth.router import router as auth_router
 from apihub.catalog.apis_router import router as apis_router
+from apihub.catalog.export import router as export_router
 from apihub.catalog.search import router as search_router
 from apihub.catalog.systems import router as systems_router
 from apihub.config import Settings, get_settings
@@ -41,6 +42,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api.include_router(systems_router)
     api.include_router(apis_router)
     api.include_router(search_router)
+    api.include_router(export_router)
     app.include_router(api)
 
     @app.api_route("/api/{rest:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False)
